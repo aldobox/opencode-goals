@@ -3,7 +3,8 @@
 ## Unreleased
 
 - Goal chain window: each goal takes one line, its title cut to fit, instead of its whole objective. The title is the first line of the objective without counters such as `(1 of 5)`, unless you rename it.
-- A goal's page: `enter` or a click opens it with the whole objective. `e` renames the goal, `o` edits the objective (a running goal restarts, after asking), `d` deletes it. `←` or `ctrl+backspace` goes back. In the list `enter` now opens a goal; deleting is `d`.
+- A goal's page: `enter` or a click opens it with the whole objective. `e` renames the goal, `o` edits the objective (a running goal restarts, after asking), `ctrl+d` deletes it. `←` or `ctrl+backspace` goes back. In the list `enter` now opens a goal instead of deleting it; deleting is `ctrl+d`, as in OpenCode's own lists.
+- Fixed: the selection and an open page followed a place in the list, not a goal, so when a goal finished they moved to the next one, and a delete could hit the wrong goal. Each goal now keeps one id from queued to running to finished.
 - The sidebar shows the whole chain with titles, one line per goal, and clicking a goal opens its page.
 - The badge under the prompt follows the built-in goal: `⛓ goals 4/5`, `⛓ goals paused 4/5`, `⛓ goals met 5/5`.
 - Fixed: the chain disappeared from the footer when its last goal started, so the goal looked like a plain `/goal`. A chain now stays until you clear it (`s` in the window or `/goals stop`), even after it's met.

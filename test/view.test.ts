@@ -15,6 +15,7 @@ import {
   detail,
   detailOutline,
   fit,
+  follow,
   hints,
   keys,
   label,
@@ -183,7 +184,7 @@ test("the list, as text: one line per goal", () => {
     "  │",
     "› ◎ 1. GOAL Z: nightly backups are…        running",
     "",
-    "↑↓ select · enter open · a add · d delete · p pause all · s stop all",
+    "↑↓ select · enter open · a add · ctrl+d delete · p pause all · s stop all",
   ])
   assert.deepEqual(outline({ items: [] }), ["Goal queue                                               esc", "", WORDS.empty, "", "↑↓ select · a add"])
 })
@@ -201,9 +202,9 @@ test("the detail page shows the whole objective and what can be done", () => {
     "verified",
     "Done when restored.",
     "",
-    "  e  edit title",
-    "  o  edit objective",
-    "  d  delete goal",
+    "  e       edit title",
+    "  o       edit objective",
+    "  ctrl+d  delete goal",
     "",
     "← back · esc close",
   ])
@@ -261,4 +262,23 @@ test("/goals alone or /goals list opens the window", () => {
   assert.equal(opensWindow(["status"]), true)
   assert.equal(opensWindow(["add x"]), false)
   assert.equal(opensWindow(["list", "list"]), false)
+})
+
+test("the cursor stays on its goal when the chain moves on", () => {
+  // B runs, C and D wait; the cursor is on C.
+  const before = chain({ done: [{ objective: "A", id: "a" }], running: { status: "active", objective: "B", id: "b" }, items: [{ id: "c", objective: "C" }, { id: "d", objective: "D" }] })
+  assert.equal(selected(before, 2)?.id, "c")
+  // B finishes and C starts: C is still the same row id, now running.
+  const after = chain({ done: [{ objective: "A", id: "a" }, { objective: "B", id: "b" }], running: { status: "active", objective: "C", id: "c" }, items: [{ id: "d", objective: "D" }] })
+  assert.equal(follow(after, "c", 2), 2)
+  assert.equal(after[2].kind, "running")
+  // Without ids the cursor would have stayed at place 3 and landed on D.
+  assert.equal(follow(after, "b", 1), 1)
+  assert.equal(after[1].kind, "done")
+  // A deleted goal: the cursor stays at its place, inside the list.
+  assert.equal(follow(after, "gone", 3), 3)
+  assert.equal(follow(after, "gone", 9), 3)
+  assert.equal(follow([], "gone", 2), 0)
+  // A goal set with plain /goal has no id and is found by its place.
+  assert.equal(chain({ running: { status: "active", objective: "x" }, items: [] })[0].id, "running")
 })

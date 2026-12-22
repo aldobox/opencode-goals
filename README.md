@@ -14,7 +14,7 @@ OpenCode 2.2.1 and later keep one goal per session, and a new `/goal` replaces t
 | `/goals <objective>` (or `/goals add`) while a goal is running | It joins the queue as #2, #3 and so on. The running goal is untouched |
 | `/goals <objective>` with nothing running | It starts straight away |
 | The running goal is met | The next queued goal starts |
-| You delete the running goal (`/goal clear`, `/goals remove 1`, or `d` in the queue window) | The next queued goal starts |
+| You delete the running goal (`/goal clear`, `/goals remove 1`, or `ctrl+d` in the queue window) | The next queued goal starts |
 | `/goal pause` | Everything holds: the running goal pauses and the queue doesn't move |
 | `/goal resume` | Carries on where it stopped |
 | The reviewer marks the goal blocked | OpenCode pauses it, and the queue holds until you resume or delete it |
@@ -144,12 +144,13 @@ Goal queue                                               esc
   │
   ○ 2. Refactor the session store so tokens are…      queued
 
-↑↓ select · enter open · a add · d delete · p pause all · s stop all
+↑↓ select · enter open · a add · ctrl+d delete · p pause all · s stop all
 ```
 
 - `✓` finished, `◎` running (#1), `○` queued (#2 onwards). The window updates live.
 - Each goal takes one line: its **title**, cut to fit. The title is the first line of the objective, without counters such as `(1 of 5)` or `[2/5]`, unless you renamed the goal.
-- `↑`/`↓` (or `k`/`j`) select a goal. `enter` or a click opens it. `d` deletes the selected goal; deleting the running goal starts the next one.
+- `↑`/`↓` (or `k`/`j`) select a goal. `enter` or a click opens it. `ctrl+d` deletes the selected goal, as in OpenCode's own lists; deleting the running goal starts the next one.
+- The selection stays on its goal while the chain moves on, so when a goal finishes a key never lands on the goal that slid into its place. An open page stays on its goal too, which turns read only once it's done.
 - `a` adds a goal. `p` pauses or resumes everything. `s` stops everything: it empties the queue and clears the running goal. Once the chain is met, `s` reads `s clear` and clears it. `esc` closes.
 
 #### A goal's page
@@ -161,9 +162,9 @@ Refactor the session store so tokens are kept in one place, move
 expiry checks into middleware, and add tests for refresh, logout
 and expired tokens. Keep the public API the same.
 
-  e  edit title
-  o  edit objective
-  d  delete goal
+  e       edit title
+  o       edit objective
+  ctrl+d  delete goal
 
 ← back · esc close
 ```
@@ -171,7 +172,7 @@ and expired tokens. Keep the public API the same.
 - It shows the whole objective, and the reviewer's reason for the running goal.
 - `e` renames the goal. Leave the title empty to go back to the automatic one.
 - `o` edits the objective, on one line. For a queued goal it only changes the saved text. OpenCode can only replace a running goal, so a new objective restarts it from round 0; the plugin asks first.
-- `d` deletes the goal. Finished goals are read only.
+- `ctrl+d` deletes the goal. Finished goals are read only.
 - `←`, `ctrl+backspace` or a click on `←` goes back to the list.
 
 #### Sidebar and badge

@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { add, describe, emptyQueue, firstQueued, MAX_QUEUE, move, nextAction, normaliseStatus, parse, removeAt, resolve, snapshot, recordDone, MAX_DONE, split } from "../src/queue.ts"
+import { add, describe, emptyQueue, firstQueued, MAX_QUEUE, move, nextAction, normaliseStatus, parse, removeAt, resolve, snapshot, recordDone, idFor, MAX_DONE, split } from "../src/queue.ts"
 
 test("adding keeps order", () => {
   let q = add(emptyQueue(), "one", 1, "a")
@@ -173,4 +173,18 @@ test("snapshot carries titles as plain JSON", () => {
 test("recordDone keeps the title", () => {
   assert.equal(recordDone([], "x", 1, "T")[0].title, "T")
   assert.equal("title" in recordDone([], "x", 1)[0], false)
+})
+
+test("a goal keeps its id from queued to running to done", () => {
+  const current = { id: "g7", objective: "run" }
+  assert.equal(idFor(current, "run"), "g7")
+  // A goal the user replaced with plain /goal is not the one the queue started.
+  assert.equal(idFor(current, "other"), undefined)
+  assert.equal(idFor({ objective: "run" }, "run"), undefined)
+  const s = snapshot(emptyQueue(), { status: "active", objective: "run" }, [{ objective: "old", finishedAt: 0, id: "g6" }], current)
+  assert.equal(s.running?.id, "g7")
+  assert.equal(s.done[0].id, "g6")
+  assert.equal("id" in snapshot(emptyQueue(), { status: "active", objective: "x" }, [], current).running!, false)
+  assert.equal(recordDone([], "x", 1, undefined, "g7")[0].id, "g7")
+  assert.equal("id" in recordDone([], "x", 1)[0], false)
 })

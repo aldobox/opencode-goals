@@ -122,8 +122,10 @@ export default Plugin.define({
         await save(sessionID, queue)
         // The goal being replaced was met: keep it at the top of the chain.
         if (status === "complete" && native.objective) {
-          const title = Q.titleFor(await loadCurrent(sessionID), native.objective)
-          await saveDone(sessionID, Q.recordDone(await loadDone(sessionID), native.objective, Date.now(), title)).catch(() => {})
+          const finished = await loadCurrent(sessionID)
+          const title = Q.titleFor(finished, native.objective)
+          const id = Q.idFor(finished, native.objective)
+          await saveDone(sessionID, Q.recordDone(await loadDone(sessionID), native.objective, Date.now(), title, id)).catch(() => {})
         }
         try {
           await saveCurrent(sessionID, { id: action.item.id, objective: action.item.objective, title: action.item.title })
