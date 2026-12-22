@@ -12,6 +12,8 @@ const PREFIX = "queue:"
 const KEY = (sessionID: string) => `${PREFIX}${sessionID}`
 // Finished goals, kept apart so an empty queue (whose key is removed) keeps them.
 const DONE_KEY = (sessionID: string) => `done:${sessionID}`
+// The goal this queue last started, so the running goal keeps its title.
+const CURRENT_KEY = (sessionID: string) => `current:${sessionID}`
 // Backup check for sessions with a waiting queue, in case the native
 // "changed" event doesn't reach this plugin.
 const POLL_MS = 5000
@@ -119,9 +121,12 @@ export default Plugin.define({
         // case is a goal that didn't start, never one that starts twice.
         await save(sessionID, queue)
         // The goal being replaced was met: keep it at the top of the chain.
-        if (status === "complete" && native.objective)
-          await saveDone(sessionID, Q.recordDone(await loadDone(sessionID), native.objective)).catch(() => {})
+        if (status === "complete" && native.objective) {
+          const title = Q.titleFor(await loadCurrent(sessionID), native.objective)
+          await saveDone(sessionID, Q.recordDone(await loadDone(sessionID), native.objective, Date.now(), title)).catch(() => {})
+        }
         try {
+          await saveCurrent(sessionID, { id: action.item.id, objective: action.item.objective, title: action.item.title })
           // A completed native goal can be replaced directly by a new /goal.
           await goal(sessionID, action.item.objective)
           seen.set(sessionID, { status: "active", objective: action.item.objective })
@@ -146,9 +151,55 @@ export default Plugin.define({
       else await ctx.storage.set(DONE_KEY(sessionID), done as any)
     }
 
+    async function loadCurrent(sessionID: string): Promise<Q.Current | undefined> {
+      const stored = (await ctx.storage.get(CURRENT_KEY(sessionID))) as Q.Current | undefined
+      return stored && typeof stored.objective === "string" ? stored : undefined
+    }
+
+    async function saveCurrent(sessionID: string, current: Q.Current | undefined) {
+      if (!current) return ctx.storage.remove(CURRENT_KEY(sessionID))
+      const value: Q.Current = { objective: current.objective }
+      if (current.title) value.title = current.title
+      if (current.id) value.id = current.id
+      await ctx.storage.set(CURRENT_KEY(sessionID), value as any)
+    }
+
     async function list(sessionID: string) {
-      const [queue, native, done] = await Promise.all([load(sessionID), nativeGoal(sessionID), loadDone(sessionID)])
-      return Q.snapshot(queue, native, done)
+      const [queue, native, done, current] = await Promise.all([
+        load(sessionID),
+        nativeGoal(sessionID),
+        loadDone(sessionID),
+        loadCurrent(sessionID),
+      ])
+      return Q.snapshot(queue, native, done, current)
+    }
+
+    // Rename a goal or change its objective. id "running" is the native goal:
+    // a new objective replaces it with /goal, which restarts it.
+    async function editGoal(sessionID: string, id: string, change: { objective?: string; title?: string }) {
+      const queue = await load(sessionID)
+      const before = await loadCurrent(sessionID)
+      // A queued goal that started while its page was open is now the running goal.
+      const started = id !== "running" && !queue.items.some((item) => item.id === id) && before?.id === id
+      if (id !== "running" && !started) {
+        await save(sessionID, Q.edit(queue, id, change))
+        return list(sessionID)
+      }
+      const native = await nativeGoal(sessionID)
+      if (native.status === "none" || !native.objective) throw new Error("No goal is running.")
+      if (started && native.objective !== before?.objective) throw new Error("That goal is no longer queued.")
+      // Changing its objective now would restart it without the confirmation
+      // the TUI asks for a running goal.
+      if (started && change.objective !== undefined && change.objective.trim() !== native.objective)
+        throw new Error("That goal has just started. Open it again to change its objective.")
+      const next = Q.withChange({ objective: native.objective, title: Q.titleFor(before, native.objective) }, change)
+      await saveCurrent(sessionID, { ...next, id: before?.id })
+      if (next.objective !== native.objective) {
+        await goal(sessionID, next.objective)
+        seen.set(sessionID, { status: "active", objective: next.objective })
+      }
+      await registration?.events.emit("changed", { sessionID })
+      return list(sessionID)
     }
 
     async function addGoal(sessionID: string, objective: string) {
@@ -171,11 +222,17 @@ export default Plugin.define({
           await goal(sessionID, "clear")
           await advance(sessionID, "none")
           break
-        case "stop":
+        case "stop": {
+          // Also clears a finished chain: with no native goal left there is
+          // nothing to send to /goal.
           await save(sessionID, Q.emptyQueue())
           await saveDone(sessionID, [])
-          await goal(sessionID, "clear")
+          await saveCurrent(sessionID, undefined)
+          const native = await nativeGoal(sessionID)
+          if (native.status !== "none") await goal(sessionID, "clear")
+          await registration?.events.emit("changed", { sessionID })
           break
+        }
         default:
           throw new Error(`Unknown action: ${action}`)
       }
@@ -190,6 +247,11 @@ export default Plugin.define({
         return list(sessionID)
       },
       control: ({ sessionID, action }: any) => control(sessionID, action),
+      edit: ({ sessionID, id, objective, title }: any) =>
+        editGoal(sessionID, String(id), {
+          ...(typeof objective === "string" ? { objective } : {}),
+          ...(typeof title === "string" ? { title } : {}),
+        }),
       command: async ({ sessionID, text }: any) => {
         const message = await reply(sessionID, String(text ?? ""))
         return { message, ...(await list(sessionID)) }
@@ -280,6 +342,7 @@ export default Plugin.define({
             owners.delete(id)
             await ctx.storage.remove(KEY(id))
             await ctx.storage.remove(DONE_KEY(id))
+            await ctx.storage.remove(CURRENT_KEY(id))
           }
         }
       }

@@ -14,7 +14,7 @@ OpenCode 2.2.1 and later keep one goal per session, and a new `/goal` replaces t
 | `/goals <objective>` (or `/goals add`) while a goal is running | It joins the queue as #2, #3 and so on. The running goal is untouched |
 | `/goals <objective>` with nothing running | It starts straight away |
 | The running goal is met | The next queued goal starts |
-| You delete the running goal (`/goal clear`, `/goals remove 1`, or the queue window) | The next queued goal starts |
+| You delete the running goal (`/goal clear`, `/goals remove 1`, or `d` in the queue window) | The next queued goal starts |
 | `/goal pause` | Everything holds: the running goal pauses and the queue doesn't move |
 | `/goal resume` | Carries on where it stopped |
 | The reviewer marks the goal blocked | OpenCode pauses it, and the queue holds until you resume or delete it |
@@ -133,31 +133,66 @@ Each `/goals` starts a new goal. The first one starts (or queues behind the runn
 
 ### Goal chain window
 
-Open it with `/goals`, `ctrl+g`, **Goal queue** in the command palette (`ctrl+p`), or by clicking `⛓ goals n/m` under the prompt.
+Open it with `/goals`, `ctrl+g`, **Goal queue** in the command palette (`ctrl+p`), by clicking `⛓ goals n/m` under the prompt, or by clicking a goal in the sidebar.
 
 ```
-Goal queue                                              esc
+Goal queue                                               esc
 
-✓ make the test suite pass                             done
-│
-◎ 1. update the README for the new API              running
-│
-○ 2. bump the version and write the changelog        queued
+  ✓ Make the test suite pass                            done
+  │
+› ◎ 1. Update the README for the new API             running
+  │
+  ○ 2. Refactor the session store so tokens are…      queued
 
-↑↓ select · enter delete · a add · p pause all · s stop all
+↑↓ select · enter open · a add · d delete · p pause all · s stop all
 ```
 
 - `✓` finished, `◎` running (#1), `○` queued (#2 onwards). The window updates live.
-- `↑`/`↓` (or `k`/`j`) select a goal. `enter` (or `d`) deletes it. Deleting the running goal starts the next one.
-- `a` adds a goal. `p` pauses or resumes everything. `s` stops everything. `esc` closes.
+- Each goal takes one line: its **title**, cut to fit. The title is the first line of the objective, without counters such as `(1 of 5)` or `[2/5]`, unless you renamed the goal.
+- `↑`/`↓` (or `k`/`j`) select a goal. `enter` or a click opens it. `d` deletes the selected goal; deleting the running goal starts the next one.
+- `a` adds a goal. `p` pauses or resumes everything. `s` stops everything: it empties the queue and clears the running goal. Once the chain is met, `s` reads `s clear` and clears it. `esc` closes.
 
-The sidebar shows the running and queued goals, and `⛓ goals 2/3` under the prompt shows how far along the chain is (goals done out of all goals).
+#### A goal's page
+
+```
+← 2. Refactor the session store so tokens are…     queued
+
+Refactor the session store so tokens are kept in one place, move
+expiry checks into middleware, and add tests for refresh, logout
+and expired tokens. Keep the public API the same.
+
+  e  edit title
+  o  edit objective
+  d  delete goal
+
+← back · esc close
+```
+
+- It shows the whole objective, and the reviewer's reason for the running goal.
+- `e` renames the goal. Leave the title empty to go back to the automatic one.
+- `o` edits the objective, on one line. For a queued goal it only changes the saved text. OpenCode can only replace a running goal, so a new objective restarts it from round 0; the plugin asks first.
+- `d` deletes the goal. Finished goals are read only.
+- `←`, `ctrl+backspace` or a click on `←` goes back to the list.
+
+#### Sidebar and badge
+
+The sidebar shows the whole chain, one title per line, with the same marks and colours as the window.
+
+Under the prompt, beside OpenCode's own goal, the badge shows the chain's progress and follows the built-in goal:
+
+| Built-in goal | Badge |
+|---|---|
+| running | `⛓ goals 4/5` |
+| paused or blocked | `⛓ goals paused 4/5` |
+| met | `⛓ goals met 5/5` |
+
+The chain, its sidebar list and the badge stay until you clear them (`s` in the window, or `/goals stop`), even after its last goal is met. A goal you add after that continues the same chain. A single `/goal` that isn't part of a chain shows no badge.
 
 OpenCode's own `ctrl+g` jumps to the first message of the session. The plugin takes `ctrl+g` over for the window; **First message** is still on `home`.
 
 ## How it works
 
-- `/goals`, the window, the sidebar and the footer are the TUI half (`src/tui.tsx`). It talks to the server half (`src/index.ts`) through the plugin's RPC (`src/rpc.ts`): `list`, `command`, `add`, `remove` and `control`. Calls go to the session's own project folder, as OpenCode's built-in goal window does.
+- `/goals`, the window, the sidebar and the footer are the TUI half (`src/tui.tsx`). It talks to the server half (`src/index.ts`) through the plugin's RPC (`src/rpc.ts`): `list`, `command`, `add`, `remove`, `edit` and `control`. A queue item can carry a `title` the user set; the running goal's title is kept under a `current:` key while its objective is unchanged. Calls go to the session's own project folder, as OpenCode's built-in goal window does.
 - Each session's queue, and the goals it finished, are saved in the plugin's storage, so they survive restarts.
 - The server half follows the built-in goal's `changed` event. When the goal is met or cleared, it sends `/goal <next objective>` through `ctx.session.command`. As a backup, it checks sessions that have a waiting queue every 5 seconds.
 - OpenCode runs one copy of the server half per project folder, and they share storage. Only the copy in the session's own folder moves its queue.
@@ -176,10 +211,23 @@ OpenCode's own `ctrl+g` jumps to the first message of the session. The plugin ta
 
 ```sh
 npm install
-npm run check   # type-check and all tests
+npm run check     # type-check and all tests
+npm run preview   # print the window, footer and sidebar with sample goals
 ```
 
-Tests cover the queue logic in `src/queue.ts` and the installer in `scripts/cli.mjs`. Releases are published to npm by the release workflow when a `v*` tag is pushed.
+The code is split so the look can change without touching what the plugin does:
+
+| File | What it holds | Change it for |
+| --- | --- | --- |
+| `src/style.ts` | Symbols, words, colours (theme tones), spacing, refresh rate | Any aesthetic change |
+| `src/view.ts` | What is shown: chain rows, numbering, cursor, which keys are offered, footer and sidebar text | A change in what is shown |
+| `src/tui.tsx` | Draws `view.ts` with OpenTUI and wires keys, slots and `/goals` | Layout (boxes, columns) |
+| `src/queue.ts` | The queue itself: add, remove, move, parse, next goal | Queue behaviour |
+| `src/index.ts`, `src/rpc.ts` | Server half and the RPC contract between the halves | Starting goals, storage |
+
+To restyle: edit `src/style.ts`, run `npm run preview` to see it, then `npm run check`. `test/view.test.ts` prints the whole window as text (`outline` in `src/view.ts`), so a change of look shows up there as an expected-text diff: update the expected text when the change is on purpose. Any other failing test means behaviour changed. Keep `src/view.ts` and `src/style.ts` free of OpenTUI and Solid imports so they stay testable with plain Node. After a change, restart OpenCode to load the TUI half again.
+
+Tests cover the queue logic in `src/queue.ts`, what the TUI shows in `src/view.ts` and the installer in `scripts/cli.mjs`. Releases are published to npm by the release workflow when a `v*` tag is pushed.
 
 ## Credits
 

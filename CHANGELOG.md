@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Goal chain window: each goal takes one line, its title cut to fit, instead of its whole objective. The title is the first line of the objective without counters such as `(1 of 5)`, unless you rename it.
+- A goal's page: `enter` or a click opens it with the whole objective. `e` renames the goal, `o` edits the objective (a running goal restarts, after asking), `d` deletes it. `←` or `ctrl+backspace` goes back. In the list `enter` now opens a goal; deleting is `d`.
+- The sidebar shows the whole chain with titles, one line per goal, and clicking a goal opens its page.
+- The badge under the prompt follows the built-in goal: `⛓ goals 4/5`, `⛓ goals paused 4/5`, `⛓ goals met 5/5`.
+- Fixed: the chain disappeared from the footer when its last goal started, so the goal looked like a plain `/goal`. A chain now stays until you clear it (`s` in the window or `/goals stop`), even after it's met.
+- New `edit` RPC to rename a goal or change its objective. Titles are kept with queued, running and finished goals.
+- The look is now separate from the logic: symbols, words and colours live in `src/style.ts`, what is shown is worked out in `src/view.ts` (tested in `test/view.test.ts`), and `src/tui.tsx` only draws it. `npm run preview` prints the window with sample goals.
+
 ## 0.1.0 (2026-12-22)
 
 Tested end to end in a real session on OpenCode 2.4.6:

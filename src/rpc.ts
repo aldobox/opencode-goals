@@ -12,7 +12,7 @@ const anyObject = { type: "object" } as const
 export const MultiGoal = Rpc.define({
   id: "opencode.multi-goal",
   methods: {
-    // Returns { running?: { objective, status }, items: QueueItem[] }
+    // Returns { done: DoneItem[], running?: { status, objective, reason?, title? }, items: QueueItem[] }
     list: { input: sessionInput, output: anyObject },
     add: {
       input: {
@@ -36,6 +36,22 @@ export const MultiGoal = Rpc.define({
         type: "object",
         properties: { sessionID: { type: "string" }, text: { type: "string" } },
         required: ["sessionID", "text"],
+      },
+      output: anyObject,
+    },
+    // Rename a goal or change its objective. id is a queued goal's id, or
+    // "running" for the native goal (a new objective restarts it). An empty
+    // title goes back to the automatic one. Returns the same as list.
+    edit: {
+      input: {
+        type: "object",
+        properties: {
+          sessionID: { type: "string" },
+          id: { type: "string" },
+          objective: { type: "string" },
+          title: { type: "string" },
+        },
+        required: ["sessionID", "id"],
       },
       output: anyObject,
     },

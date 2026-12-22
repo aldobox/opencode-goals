@@ -132,3 +132,45 @@ test("several goals in one prompt", () => {
   assert.deepEqual(split(""), [])
   assert.deepEqual(split("add one"), ["add one"])
 })
+
+test("edit renames or rewrites a queued goal", async () => {
+  const { edit, MAX_TITLE } = await import("../src/queue.ts")
+  let q = add(add(emptyQueue(), "one", 1, "a"), "two", 2, "b")
+  q = edit(q, "b", { title: "  Second   goal " })
+  assert.equal(q.items[1].title, "Second goal")
+  q = edit(q, "b", { objective: " new text " })
+  assert.equal(q.items[1].objective, "new text")
+  assert.equal(q.items[1].title, "Second goal")
+  q = edit(q, "b", { title: "" })
+  assert.equal("title" in q.items[1], false)
+  assert.equal(edit(q, "a", { title: "x".repeat(500) }).items[0].title?.length, MAX_TITLE)
+  assert.throws(() => edit(q, "b", { objective: "  " }), /empty/)
+  assert.throws(() => edit(q, "missing", { title: "x" }), /no longer queued/)
+})
+
+test("the running goal keeps its title only while its objective is unchanged", async () => {
+  const { titleFor } = await import("../src/queue.ts")
+  assert.equal(titleFor({ objective: "x", title: "T" }, "x"), "T")
+  assert.equal(titleFor({ objective: "x", title: "T" }, "y"), undefined)
+  assert.equal(titleFor(undefined, "x"), undefined)
+  assert.equal(titleFor({ objective: "x" }, "x"), undefined)
+})
+
+test("snapshot carries titles as plain JSON", () => {
+  const q = { items: [{ id: "a", objective: "one", addedAt: 1, title: "One" }, { id: "b", objective: "two", addedAt: 2 }] }
+  const s = snapshot(q, { status: "active", objective: "run" }, [{ objective: "old", finishedAt: 0, title: "Old" }], {
+    objective: "run",
+    title: "Run",
+  })
+  assert.equal(s.running?.title, "Run")
+  assert.equal(s.items[0].title, "One")
+  assert.equal("title" in s.items[1], false)
+  assert.equal(s.done[0].title, "Old")
+  assert.deepEqual(JSON.parse(JSON.stringify(s)), s)
+  assert.equal("title" in snapshot(q, { status: "active", objective: "other" }, [], { objective: "run", title: "Run" }).running!, false)
+})
+
+test("recordDone keeps the title", () => {
+  assert.equal(recordDone([], "x", 1, "T")[0].title, "T")
+  assert.equal("title" in recordDone([], "x", 1)[0], false)
+})
