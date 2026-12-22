@@ -1,5 +1,5 @@
 {
-  "name": "opencode-multi-goal",
+  "name": "opencode-goal-chain",
   "version": "0.1.0",
   "description": "A numbered goal queue for OpenCode's native /goal: add goals without replacing the running one, delete to move on, pause to hold everything.",
   "type": "module",
@@ -16,7 +16,7 @@
     "./tui": "./src/tui.tsx"
   },
   "bin": {
-    "opencode-multi-goal": "scripts/cli.mjs"
+    "opencode-goal-chain": "scripts/cli.mjs"
   },
   "files": [
     "src",
@@ -31,7 +31,7 @@
     "opencode-plugin",
     "goal",
     "goal-queue",
-    "multi-goal",
+    "goal-chain",
     "tui"
   ],
   "engines": {
@@ -44,6 +44,7 @@
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm test",
     "plugin:install": "node scripts/cli.mjs install",
+    "plugin:update": "node scripts/cli.mjs update",
     "plugin:uninstall": "node scripts/cli.mjs uninstall"
   },
   "dependencies": {

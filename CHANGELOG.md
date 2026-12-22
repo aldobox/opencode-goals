@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Renamed to **opencode-goals** everywhere you see it. The npm package is `opencode-goal-chain`, because `opencode-goals` on npm is someone else's plugin. The plugin's internal ids are unchanged, so queues you already have are kept.
+- Install straight from GitHub with OpenCode's own `opencode plugin add github:aldobox/opencode-goals`, without cloning.
+- New `update` command (`npx -y github:aldobox/opencode-goals update`, or `npm run plugin:update` in a clone). It works out how the plugin was installed. A GitHub install gets pinned to the newest release (main's newest commit until there are releases), a clone gets `git pull --ff-only` and `npm install`, and an npm install gets `opencode plugin update`. `--dry-run` shows what it would do.
+- `install --github` adds the GitHub spec, pinned to the newest version.
+- Fixed: the installer took any `opencode-goals` entry for this plugin, so `install` skipped and `uninstall` removed the other plugin of that name. It now only matches this plugin's GitHub spec, its npm names, or a folder whose package is this one.
+- The release workflow checks that the tag matches the version in `package.json`. How releases work is in `RELEASING.md`.
 - Goal chain window: each goal takes one line, its title cut to fit, instead of its whole objective. The title is the first line of the objective without counters such as `(1 of 5)`, unless you rename it.
 - A goal's page: `enter` or a click opens it with the whole objective. `e` renames the goal, `o` edits the objective (a running goal restarts, after asking), `ctrl+d` deletes it. `←` or `ctrl+backspace` goes back. In the list `enter` now opens a goal instead of deleting it; deleting is `ctrl+d`, as in OpenCode's own lists.
 - Fixed: the selection and an open page followed a place in the list, not a goal, so when a goal finished they moved to the next one, and a delete could hit the wrong goal. Each goal now keeps one id from queued to running to finished.
