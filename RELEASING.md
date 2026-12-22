@@ -20,6 +20,8 @@ A tag is the release. The GitHub install and the npm package come from the same 
 - **MINOR** (0.3.0): new features, and while we're on 0.x, also changes in behaviour.
 - **MAJOR** (1.0.0): the first stable version, then any change that breaks existing queues, commands or keys.
 
+Never rewrite `main`'s history (no force-push, no rebase of merged commits). Clones update by fast-forwarding, so a rewrite strands every clone, as happened once when the repository was renamed. GitHub installs aren't affected: they only follow tags.
+
 Never change the plugin ids (`opencode.multi-goal`, `opencode.multi-goal.tui`) or the storage keys. Queues are stored under them, and changing them would lose every user's queues.
 
 ## Steps

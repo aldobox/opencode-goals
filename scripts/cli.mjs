@@ -10,6 +10,7 @@
 //   --config <file>  use this config file
 //   --remote         also update ~/.config/opencode/cli.json (TUI against a remote server)
 //   --github         install from GitHub, pinned to the newest version
+//   --to-github      (update) switch any install to the GitHub one
 //   --npm            add the npm package name instead of this folder's path
 //   --dry-run        show what would change, write nothing
 //
@@ -20,7 +21,9 @@
 //   from GitHub (github:aldobox/opencode-goals)   the entry is pinned to the newest
 //       release tag (or main's newest commit while there are no tags); OpenCode
 //       fetches it at the next start
-//   from a folder (a git clone)                   git pull --ff-only, then npm install
+//   from a folder (a git clone)                   fast-forward to GitHub, then npm install;
+//       a clone with its own commits or changes is left alone, and update says
+//       how to switch to the GitHub install (--to-github)
 //   from npm (opencode-goal-chain)                runs `opencode plugin update`
 
 import fs from "node:fs"
@@ -285,13 +288,14 @@ function opencodeVersion() {
 
 export function run(argv, { log = console.log, here = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..") } = {}) {
   const [command, ...rest] = argv
-  const flags = { project: false, remote: false, npm: false, github: false, dryRun: false, config: undefined }
+  const flags = { project: false, remote: false, npm: false, github: false, toGithub: false, dryRun: false, config: undefined }
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i]
     if (a === "--project") flags.project = true
     else if (a === "--remote") flags.remote = true
     else if (a === "--npm") flags.npm = true
     else if (a === "--github") flags.github = true
+    else if (a === "--to-github") flags.toGithub = true
     else if (a === "--dry-run") flags.dryRun = true
     else if (a === "--config") {
       const value = rest[++i]
@@ -310,7 +314,9 @@ export function run(argv, { log = console.log, here = path.resolve(path.dirname(
 
     if (flags.npm && flags.github) throw new Error("Use --npm or --github, not both.")
     const isPackageFolder = fs.existsSync(path.join(here, "package.json")) && !here.split(path.sep).includes("node_modules")
-    const entry = flags.github ? githubSpec(newestRef()) : flags.npm || !isPackageFolder ? PACKAGE : here
+    // Run from a clone, it adds that folder; run through npx, the GitHub spec
+    // pinned to the newest version (npm only with --npm).
+    const entry = flags.npm ? PACKAGE : flags.github || !isPackageFolder ? githubSpec(newestRef()) : here
     if (entry === here && !fs.existsSync(path.join(here, "node_modules"))) {
       log("Warning: dependencies aren't installed here yet. Run `npm install` in this folder first.")
     }
@@ -335,32 +341,76 @@ export function run(argv, { log = console.log, here = path.resolve(path.dirname(
     }
     const source = sourceOf(main.entry)
 
+    const switchCommand = "npx -y github:aldobox/opencode-goals update --to-github"
+
+    // Any install becomes the GitHub install, which updates by changing one
+    // line of config and never needs git on this machine.
+    if (flags.toGithub) {
+      const next = githubSpec(newestRef())
+      for (const { file: f, entry } of found) {
+        if (entry === undefined) continue
+        const changed = update(f, (c) => replaceEntry(c, next), { ...flags, log })
+        log(changed ? `${flags.dryRun ? "Would change" : "Changed"} ${entryName(entry)} to ${next} in ${f}` : `Already ${next} in ${f}. Nothing changed.`)
+      }
+      if (source.kind === "folder") log(`The folder ${source.path} is no longer used. Delete it once OpenCode works with the new install.`)
+      if (!flags.dryRun) log("Done. Restart OpenCode: it fetches the new version as it starts.")
+      return 0
+    }
+
     if (source.kind === "folder") {
       const dir = source.path.replace(/^~(?=[\\/])/, os.homedir())
-      if (!fs.existsSync(path.join(dir, ".git"))) {
-        log(`${dir} isn't a git clone, so it can't update itself. Replace it with a fresh clone, or switch to the GitHub install (see the README).`)
+      const stuck = (why) => {
+        log(`${dir} can't be updated in place: ${why}. Nothing was changed.`)
+        log(`Switch to the GitHub install, which updates without git and can't get stuck: ${switchCommand}`)
+        log("That leaves the folder as it is, so nothing in it is lost.")
         return 1
       }
-      const before = git(["-C", dir, "rev-parse", "--short", "HEAD"])
-      if (flags.dryRun) {
-        git(["-C", dir, "fetch", "--quiet"])
-        const behind = git(["-C", dir, "rev-list", "--count", "HEAD..@{u}"])
-        log(behind === "0" ? `${dir} is up to date (${before}).` : `${dir} is ${behind} commit(s) behind. Run update without --dry-run to pull them.`)
-        return 0
-      }
-      log(`Updating ${dir} (git pull --ff-only, then npm install)…`)
+      if (!fs.existsSync(path.join(dir, ".git"))) return stuck("it isn't a git clone")
       try {
-        git(["-C", dir, "pull", "--ff-only", "--quiet"])
+        git(["-C", dir, "fetch", "--quiet"])
       } catch (error) {
-        throw new Error(`git pull in ${dir} failed: ${String(error.stderr || error.message).trim()}`)
+        return stuck(`git fetch failed (${String(error.stderr || error.message).trim().split("\n").pop()})`)
       }
-      const after = git(["-C", dir, "rev-parse", "--short", "HEAD"])
-      if (after === before) {
-        log(`Already up to date (${after}). Nothing changed.`)
+      let upstream
+      try {
+        upstream = git(["-C", dir, "rev-parse", "--abbrev-ref", "@{u}"])
+      } catch {
+        return stuck("its branch doesn't follow a branch on GitHub")
+      }
+      const origin = (() => {
+        try {
+          return git(["-C", dir, "remote", "get-url", "origin"])
+        } catch {
+          return ""
+        }
+      })()
+      const behind = Number(git(["-C", dir, "rev-list", "--count", `HEAD..${upstream}`]))
+      const ahead = Number(git(["-C", dir, "rev-list", "--count", `${upstream}..HEAD`]))
+      const dirty = git(["-C", dir, "status", "--porcelain", "--untracked-files=no"]) !== ""
+      const before = git(["-C", dir, "rev-parse", "--short", "HEAD"])
+      if (behind === 0) {
+        log(`Already up to date (${before}). Nothing changed.`)
         return 0
       }
+      // Pull only when it's a plain fast-forward. Anything else means the
+      // folder holds commits or changes GitHub doesn't have: never touch those.
+      if (ahead > 0) {
+        const oldRepo = /opencode-multi-goal/i.test(origin)
+        return stuck(
+          oldRepo
+            ? `it was cloned from the old opencode-multi-goal repository, whose history differs from opencode-goals (${ahead} commit(s) here aren't on GitHub)`
+            : `${ahead} commit(s) here aren't on GitHub (your own changes, or the repository's history was rewritten)`,
+        )
+      }
+      if (dirty) return stuck("it has uncommitted changes")
+      if (flags.dryRun) {
+        log(`${dir} is ${behind} commit(s) behind and can fast-forward. Run update without --dry-run to pull them.`)
+        return 0
+      }
+      log(`Updating ${dir} (${behind} new commit(s), then npm install)…`)
+      git(["-C", dir, "merge", "--ff-only", "--quiet", upstream])
       execFileSync("npm", ["install", "--no-audit", "--no-fund"], { cwd: dir, stdio: "inherit", timeout: 300000 })
-      log(`Updated ${before} → ${after}. Restart OpenCode to use it.`)
+      log(`Updated ${before} → ${git(["-C", dir, "rev-parse", "--short", "HEAD"])}. Restart OpenCode to use it.`)
       return 0
     }
 
@@ -409,6 +459,7 @@ export function run(argv, { log = console.log, here = path.resolve(path.dirname(
       "  --config <file>  use this config file",
       "  --remote         also update ~/.config/opencode/cli.json",
       "  --github         install from GitHub, pinned to the newest version",
+      "  --to-github      (update) switch any install to the GitHub one, pinned to the newest version",
       "  --npm            add the npm package name instead of this folder's path",
       "  --dry-run        show what would change without writing",
     ].join("\n"),

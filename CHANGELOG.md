@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `update` on a clone fetches first and only fast-forwards. A clone with its own commits or uncommitted changes, or one cloned from the old `opencode-multi-goal` repository, is left alone, with one command that fixes it for good. `update --to-github` switches any install to the GitHub install, whose updates are a config change and can't get stuck.
+- `npx -y github:aldobox/opencode-goals install` now adds the GitHub install (it used to add the npm name, which isn't published yet). `--npm` still adds the npm name.
 - Renamed to **opencode-goals** everywhere you see it. The npm package is `opencode-goal-chain`, because `opencode-goals` on npm is someone else's plugin. The plugin's internal ids are unchanged, so queues you already have are kept.
 - Install straight from GitHub with OpenCode's own `opencode plugin add github:aldobox/opencode-goals`, without cloning.
 - New `update` command (`npx -y github:aldobox/opencode-goals update`, or `npm run plugin:update` in a clone). It works out how the plugin was installed. A GitHub install gets pinned to the newest release (main's newest commit until there are releases), a clone gets `git pull --ff-only` and `npm install`, and an npm install gets `opencode plugin update`. `--dry-run` shows what it would do.
