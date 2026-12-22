@@ -32,7 +32,7 @@ export const WORDS = {
     select: "↑↓ select",
     open: "enter open",
     add: "a add",
-    delete: "d delete",
+    delete: "ctrl+d delete",
     pause: "p pause all",
     resume: "p resume all",
     stop: "s stop all",
@@ -43,9 +43,9 @@ export const WORDS = {
   },
   // The detail page's actions.
   actions: {
-    rename: "e  edit title",
-    objective: "o  edit objective",
-    delete: "d  delete goal",
+    rename: "e       edit title",
+    objective: "o       edit objective",
+    delete: "ctrl+d  delete goal",
   },
   renamePrompt: {
     title: "Edit title",

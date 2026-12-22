@@ -224,7 +224,7 @@ export function describe(queue: Queue, running?: { objective?: string; status: N
 // left out instead. That used to fail every call for a session with no goal.
 export type Snapshot = {
   done: DoneItem[]
-  running?: { status: Exclude<NativeStatus, "none">; objective: string; reason?: string; title?: string }
+  running?: { status: Exclude<NativeStatus, "none">; objective: string; reason?: string; title?: string; id?: string }
   items: QueueItem[]
 }
 
@@ -235,6 +235,12 @@ export type Current = { objective: string; title?: string; id?: string }
 
 export function titleFor(current: Current | undefined, objective: string | null | undefined): string | undefined {
   return current?.title && objective && current.objective === objective ? current.title : undefined
+}
+
+// The queue id of the running goal, so the TUI can follow one goal while the
+// chain moves on. None for a goal the user set with /goal.
+export function idFor(current: Current | undefined, objective: string | null | undefined): string | undefined {
+  return current?.id && objective && current.objective === objective ? current.id : undefined
 }
 
 export function snapshot(
@@ -251,6 +257,7 @@ export function snapshot(
   const history = done.map((item) => {
     const copy: DoneItem = { objective: item.objective, finishedAt: item.finishedAt }
     if (item.title) copy.title = item.title
+    if (item.id) copy.id = item.id
     return copy
   })
   if (native.status === "none") return { done: history, items }
@@ -258,18 +265,21 @@ export function snapshot(
   if (native.reason) running.reason = native.reason
   const title = titleFor(current, native.objective)
   if (title) running.title = title
+  const id = idFor(current, native.objective)
+  if (id) running.id = id
   return { done: history, running, items }
 }
 
 // Goals this queue finished, oldest first, shown above the running goal in the
 // chain. Only goals the native /goal marked met are kept.
-export type DoneItem = { objective: string; finishedAt: number; title?: string }
+export type DoneItem = { objective: string; finishedAt: number; title?: string; id?: string }
 export const MAX_DONE = 20
 
-export function recordDone(done: DoneItem[], objective: string, now = Date.now(), title?: string): DoneItem[] {
+export function recordDone(done: DoneItem[], objective: string, now = Date.now(), title?: string, id?: string): DoneItem[] {
   const text = objective.trim()
   if (!text) return done
   const item: DoneItem = { objective: text, finishedAt: now }
   if (title) item.title = title
+  if (id) item.id = id
   return [...done, item].slice(-MAX_DONE)
 }

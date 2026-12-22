@@ -8,13 +8,16 @@ import { SYMBOL, WORDS, type Tone } from "./style.ts"
 
 // What the server's `list` RPC returns (see Snapshot in src/queue.ts).
 export type State = {
-  done?: { objective: string; title?: string }[]
-  running?: { status: string; objective?: string; reason?: string; title?: string }
+  done?: { objective: string; title?: string; id?: string }[]
+  running?: { status: string; objective?: string; reason?: string; title?: string; id?: string }
   items: { id: string; objective: string; title?: string }[]
 }
 
 // One link of the chain: finished goals (no number), then the running goal
-// (#1) and the queued ones, numbered the way /goals numbers them.
+// (#1) and the queued ones, numbered the way /goals numbers them. A goal keeps
+// its id from queued to running to done, so the cursor and an open page stay
+// on it while the chain moves on. Only a goal set with plain /goal has none,
+// and gets one from its place instead.
 export type Row = {
   kind: "done" | "running" | "queued"
   id: string
@@ -57,7 +60,7 @@ export function chain(state: State | undefined): Row[] {
   if (!state) return []
   const rows: Row[] = (state.done ?? []).map((item, i) => ({
     kind: "done",
-    id: `done-${i}`,
+    id: item.id ?? `done-${i}`,
     title: titleOf(item),
     objective: item.objective,
     status: "done",
@@ -65,7 +68,7 @@ export function chain(state: State | undefined): Row[] {
   const offset = state.running ? 2 : 1
   if (state.running) {
     const objective = state.running.objective ?? ""
-    const row: Row = { kind: "running", id: "running", number: 1, title: titleOf(state.running), objective, status: state.running.status }
+    const row: Row = { kind: "running", id: state.running.id ?? "running", number: 1, title: titleOf(state.running), objective, status: state.running.status }
     if (state.running.reason) row.reason = state.running.reason
     rows.push(row)
   }
@@ -73,6 +76,15 @@ export function chain(state: State | undefined): Row[] {
     rows.push({ kind: "queued", id: item.id, number: i + offset, title: titleOf(item), objective: item.objective, status: "queued" }),
   )
   return rows
+}
+
+// Where the cursor goes when the chain changes: it stays on the goal it was on
+// (found by id), so a key never lands on the goal that slid into its place.
+// If that goal is gone (deleted), it stays at the same place in the list.
+export function follow(rows: Row[], id: string | undefined, index: number) {
+  const found = id === undefined ? -1 : rows.findIndex((row) => row.id === id)
+  if (found >= 0) return found
+  return Math.max(0, Math.min(index, rows.length - 1))
 }
 
 // Every row can be selected, finished goals too (to read them).

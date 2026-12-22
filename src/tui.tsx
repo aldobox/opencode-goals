@@ -6,7 +6,7 @@
 // how it looks (symbols, words, colours, spacing) is in src/style.ts.
 
 import { Plugin, usePlugin } from "@opencode/plugin/tui"
-import { createEffect, createMemo, createResource, createSignal, For, onCleanup, Show } from "solid-js"
+import { createEffect, createMemo, createResource, createSignal, For, onCleanup, Show, untrack } from "solid-js"
 import { MultiGoal } from "./rpc.ts"
 import { split } from "./queue.ts"
 import { LAYOUT, paint, WORDS, type Tone } from "./style.ts"
@@ -118,20 +118,29 @@ function ChainDialog(props: {
   const [state, refetch] = useQueue(context, () => props.sessionID)
 
   const rows = createMemo(() => View.chain(state()))
-  const [cursor, setCursor] = createSignal(0)
+  const [cursor, setCursorIndex] = createSignal(0)
+  // The id of the goal under the cursor, so the cursor stays on that goal
+  // when the chain moves on (a goal finishes, one is deleted or added).
+  let cursorId: string | undefined
+  const setCursor = (index: number) => {
+    setCursorIndex(index)
+    cursorId = rows()[index]?.id
+  }
   // The id of the goal whose detail page is open.
   const [page, setPage] = createSignal<string | undefined>()
   const current = () => View.selected(rows(), cursor())
   const opened = () => rows().find((row) => row.id === page())
-  const move = (by: number) => setCursor((i) => View.moveCursor(i, by, rows().length))
+  const move = (by: number) => setCursor(View.moveCursor(cursor(), by, rows().length))
   const available = () => View.keys(state(), current())
   const can = () => View.actions(opened())
 
-  // Place the cursor once the goals arrive: on the goal asked for, or the running one.
+  // Place the cursor once the goals arrive: on the goal asked for, or the
+  // running one. After that it follows its goal.
   let placed = false
   createEffect(() => {
     const list = rows()
-    if (placed || list.length === 0) return
+    if (list.length === 0) return
+    if (placed) return setCursor(View.follow(list, cursorId, untrack(cursor)))
     placed = true
     const wanted = props.focus ? list.findIndex((row) => row.id === props.focus!.id) : -1
     setCursor(wanted >= 0 ? wanted : View.startCursor(list))
@@ -163,7 +172,7 @@ function ChainDialog(props: {
         run: back,
       })),
       {
-        bind: "d",
+        bind: "ctrl+d",
         title: "Delete goal",
         group: WORDS.title,
         enabled: onList() ? available().delete : can().delete,
