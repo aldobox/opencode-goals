@@ -145,3 +145,66 @@ test("dry run writes nothing; new file gets a schema", () => {
 test("--config without a path is rejected before touching any file", () => {
   assert.throws(() => run(["install", "--config"], { log: () => {}, here: process.cwd() }), /--config needs a file path/)
 })
+
+test("updating a clone fast-forwards only, and never touches local work", async () => {
+  const { execFileSync } = await import("node:child_process")
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "omg-"))
+  const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t", GIT_CONFIG_NOSYSTEM: "1", HOME: dir }
+  const git = (cwd, ...args) => execFileSync("git", args, { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim()
+  // A stand-in for GitHub: a bare repository with two commits.
+  const work = path.join(dir, "work")
+  fs.mkdirSync(work)
+  git(work, "init", "-q", "-b", "main")
+  fs.writeFileSync(path.join(work, "package.json"), JSON.stringify({ name: "opencode-goal-chain" }))
+  git(work, "add", ".")
+  git(work, "commit", "-q", "-m", "one")
+  const bare = path.join(dir, "upstream.git")
+  git(dir, "clone", "-q", "--bare", work, bare)
+  // The user's clone, installed from that upstream.
+  const clone = path.join(dir, "opencode-goals")
+  git(dir, "clone", "-q", bare, clone)
+  const file = path.join(dir, "opencode.json")
+  fs.writeFileSync(file, JSON.stringify({ plugins: [clone] }))
+  const update = (...extra) => {
+    const logs = []
+    const code = run(["update", "--config", file, ...extra], { log: (m) => logs.push(m), here: dir })
+    return { code, text: logs.join("\n") }
+  }
+  const prev = process.env.HOME
+  process.env.HOME = dir
+  try {
+    assert.match(update().text, /Already up to date/)
+
+    // A new commit upstream: it can fast-forward.
+    fs.writeFileSync(path.join(work, "a.txt"), "a")
+    git(work, "add", ".")
+    git(work, "commit", "-q", "-m", "two")
+    git(work, "push", "-q", bare, "main")
+    const dry = update("--dry-run")
+    assert.equal(dry.code, 0)
+    assert.match(dry.text, /1 commit\(s\) behind and can fast-forward/)
+
+    // Uncommitted changes in the clone: left alone.
+    fs.writeFileSync(path.join(clone, "package.json"), JSON.stringify({ name: "opencode-goal-chain", x: 1 }))
+    const dirty = update()
+    assert.equal(dirty.code, 1)
+    assert.match(dirty.text, /uncommitted changes\. Nothing was changed/)
+    assert.match(dirty.text, /update --to-github/)
+    git(clone, "checkout", "-q", "--", "package.json")
+
+    // Diverged, as after a history rewrite: left alone, with the way out.
+    fs.writeFileSync(path.join(clone, "b.txt"), "b")
+    git(clone, "add", ".")
+    git(clone, "commit", "-q", "-m", "local")
+    const head = git(clone, "rev-parse", "HEAD")
+    const stuck = update()
+    assert.equal(stuck.code, 1)
+    assert.match(stuck.text, /1 commit\(s\) here aren't on GitHub/)
+    assert.match(stuck.text, /npx -y github:aldobox\/opencode-goals update --to-github/)
+    assert.equal(git(clone, "rev-parse", "HEAD"), head)
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")).plugins, [clone])
+  } finally {
+    process.env.HOME = prev
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})

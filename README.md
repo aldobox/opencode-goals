@@ -31,7 +31,7 @@ Pick one way. They all do the same once OpenCode restarts.
 | Way | Install | Update | Needs |
 |---|---|---|---|
 | **From GitHub** (recommended) | `opencode plugin add github:aldobox/opencode-goals` | `npx -y github:aldobox/opencode-goals update` | OpenCode, git, Node |
-| **From a clone** (to hack on it) | `npm run plugin:install` in the clone | `npm run plugin:update` in the clone | OpenCode, git, Node |
+| **From a clone** (to work on the plugin) | `npm run plugin:install` in the clone | `npm run plugin:update` in the clone | OpenCode, git, Node |
 | **From npm** (once published) | `opencode plugin add opencode-goal-chain` | `opencode plugin update opencode-goal-chain` | OpenCode |
 
 After installing or updating, restart OpenCode and run `/goals help` in a session, or press `ctrl+g`.
@@ -65,11 +65,29 @@ npm run plugin:install
 
 This adds the folder to your OpenCode config. Keep the folder where it is: OpenCode loads the plugin from it.
 
-To update, run this in the folder. It does `git pull --ff-only`, then `npm install`:
+To update, run this in the folder:
 
 ```sh
 npm run plugin:update
 ```
+
+It only fast-forwards to what's on GitHub, then runs `npm install`. If the folder has commits or uncommitted changes that GitHub doesn't have, it changes nothing and says so. Those are your own work, or left over from before the repository's history was rewritten. A clone is meant for working on the plugin. If you only use it, switch to the GitHub install, which never needs git to update:
+
+```sh
+npx -y github:aldobox/opencode-goals update --to-github
+```
+
+That points your config at the GitHub install and leaves the folder as it is. Delete the folder once OpenCode works.
+
+### Updating from 0.1.0
+
+0.1.0 was installed as a clone of `opencode-multi-goal`, usually in `~/.local/share/opencode-multi-goal`. That repository's history differs from opencode-goals, so `update` can't fast-forward it. Switch once, and every later update is a config change:
+
+```sh
+npx -y github:aldobox/opencode-goals update --to-github
+```
+
+Then restart OpenCode, and delete `~/.local/share/opencode-multi-goal` once it works. Your queues are kept.
 
 ### From npm (once published)
 
@@ -98,7 +116,8 @@ Add these after `npm run plugin:install --`, `npm run plugin:update --` or `npx 
 | `--project` | Use the project in the current folder only (`opencode.json` there), not every project |
 | `--remote` | Also add it to `~/.config/opencode/cli.json`, needed only if your TUI connects to a remote OpenCode server |
 | `--config <file>` | Edit a specific config file |
-| `--github` | (install) Add the GitHub spec pinned to the newest version, instead of this folder's path |
+| `--github` | (install) Add the GitHub spec pinned to the newest version, instead of this folder's path. Through `npx` this is the default |
+| `--to-github` | (update) Switch any install (clone, npm) to the GitHub install, pinned to the newest version |
 | `--npm` | (install) Add the npm name instead of this folder's path |
 | `--dry-run` | Show what would change without writing anything |
 
