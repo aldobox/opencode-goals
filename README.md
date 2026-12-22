@@ -1,4 +1,4 @@
-# opencode-multi-goal
+# opencode-goals
 
 A numbered goal queue for OpenCode's built-in `/goal`.
 
@@ -26,46 +26,80 @@ OpenCode 2.2.1 and later keep one goal per session, and a new `/goal` replaces t
 
 ## Install
 
-The installer adds the plugin to your OpenCode config for you. It backs the config up first, keeps your other settings and plugins, and does nothing if the plugin is already there.
+Pick one way. They all do the same once OpenCode restarts.
 
-### One line (available now)
+| Way | Install | Update | Needs |
+|---|---|---|---|
+| **From GitHub** (recommended) | `opencode plugin add github:aldobox/opencode-goals` | `npx -y github:aldobox/opencode-goals update` | OpenCode, git, Node |
+| **From a clone** (to hack on it) | `npm run plugin:install` in the clone | `npm run plugin:update` in the clone | OpenCode, git, Node |
+| **From npm** (once published) | `opencode plugin add opencode-goal-chain` | `opencode plugin update opencode-goal-chain` | OpenCode |
 
-On a system with OpenCode 2.2.1+, git and Node already installed:
+After installing or updating, restart OpenCode and run `/goals help` in a session, or press `ctrl+g`.
+
+The npm package is called **opencode-goal-chain**, because `opencode-goals` on npm is a different plugin by someone else. Don't install `opencode-goals` from npm expecting this one.
+
+### From GitHub
 
 ```sh
-git clone https://github.com/aldobox/opencode-goals.git ~/.local/share/opencode-goals && cd ~/.local/share/opencode-goals && npm install && npm run plugin:install
+opencode plugin add github:aldobox/opencode-goals
 ```
 
-This clones into `~/.local/share/opencode-goals` and adds that folder to your OpenCode config.
-
-### From source, step by step
+OpenCode fetches the plugin and adds it to your global config. It stays on the version it fetched: OpenCode's own `opencode plugin update` only covers npm plugins. To move to the newest version:
 
 ```sh
-git clone https://github.com/aldobox/opencode-goals.git
-cd opencode-goals
+npx -y github:aldobox/opencode-goals update
+```
+
+This pins the entry in your config to the newest release, for example `github:aldobox/opencode-goals#v0.2.0`, or to main's newest commit while there are no releases yet. It backs the config up first. OpenCode fetches the new version as it starts.
+
+To stay on one release, add it with its tag instead: `opencode plugin add github:aldobox/opencode-goals#v0.2.0`.
+
+### From a clone
+
+```sh
+git clone https://github.com/aldobox/opencode-goals.git ~/.local/share/opencode-goals
+cd ~/.local/share/opencode-goals
 npm install
 npm run plugin:install
 ```
 
-Then restart OpenCode and run `/goals help` in a session, or press `ctrl+g`.
+This adds the folder to your OpenCode config. Keep the folder where it is: OpenCode loads the plugin from it.
 
-Keep the folder where it is: OpenCode loads the plugin from it.
+To update, run this in the folder. It does `git pull --ff-only`, then `npm install`:
+
+```sh
+npm run plugin:update
+```
 
 ### From npm (once published)
 
 ```sh
-npx opencode-multi-goal install
+opencode plugin add opencode-goal-chain
 ```
+
+Update with `opencode plugin update opencode-goal-chain`, or check for one with `opencode plugin check`. `npx opencode-goal-chain update` does the same.
+
+### Not sure how you installed it?
+
+`update` works it out from your config. Run it the same way for any install:
+
+```sh
+npx -y github:aldobox/opencode-goals update --dry-run
+```
+
+`--dry-run` shows what it would do and changes nothing. It finds the plugin by its GitHub spec, by the npm name `opencode-goal-chain`, or by a folder path ending in `opencode-goals`. Entries from 0.1.0, which was called `opencode-multi-goal`, count too.
 
 ### Installer options
 
-Add these after `npm run plugin:install --` or `npx opencode-multi-goal install`:
+Add these after `npm run plugin:install --`, `npm run plugin:update --` or `npx -y github:aldobox/opencode-goals install|update`:
 
 | Option | What it does |
 |---|---|
-| `--project` | Install for the project in the current folder only (`opencode.json` there), not for every project |
+| `--project` | Use the project in the current folder only (`opencode.json` there), not every project |
 | `--remote` | Also add it to `~/.config/opencode/cli.json`, needed only if your TUI connects to a remote OpenCode server |
 | `--config <file>` | Edit a specific config file |
+| `--github` | (install) Add the GitHub spec pinned to the newest version, instead of this folder's path |
+| `--npm` | (install) Add the npm name instead of this folder's path |
 | `--dry-run` | Show what would change without writing anything |
 
 By default it edits the global config, `~/.config/opencode/opencode.jsonc` or `opencode.json`, whichever exists, and creates `opencode.json` if neither does.
@@ -74,30 +108,31 @@ The backup sits next to the config as `opencode.json.bak-<date>`. If your config
 
 ### Manual install
 
-Add the plugin folder's absolute path, or `opencode-multi-goal` once it's on npm, to the `plugins` array in `~/.config/opencode/opencode.json`, then restart OpenCode:
+Add one of these to the `plugins` array in `~/.config/opencode/opencode.json`, then restart OpenCode:
 
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["/absolute/path/to/opencode-goals"]
+  "plugins": ["github:aldobox/opencode-goals#v0.2.0"]
+  // or the folder of a clone: "/absolute/path/to/opencode-goals"
+  // or, once published: "opencode-goal-chain"
 }
 ```
 
-The path must be the folder, not a file inside it.
+A folder path must be the folder, not a file inside it.
 
 ## Uninstall
 
-```sh
-cd ~/.local/share/opencode-goals   # or wherever you cloned it
-npm run plugin:uninstall
-```
+| Installed | Uninstall |
+|---|---|
+| From GitHub | `opencode plugin remove github:aldobox/opencode-goals` (with the `#ref` your config shows), or `npx -y github:aldobox/opencode-goals uninstall` |
+| From a clone | `npm run plugin:uninstall` in the folder |
+| From npm | `opencode plugin remove opencode-goal-chain` |
 
-or, for an npm install, `npx opencode-multi-goal uninstall`. Use the same `--project` or `--config` option you installed with.
-
-This removes the plugin from your config (and from `cli.json` if it's there), backing the config up first. Then:
+Use the same `--project` or `--config` option you installed with. The installer's `uninstall` removes the plugin from your config (and from `cli.json` if it's there), backing the config up first. Then:
 
 1. Restart OpenCode.
-2. If you installed from source, you can delete the folder (`~/.local/share/opencode-goals` for the one-line install).
+2. If you installed from a clone, you can delete the folder (`~/.local/share/opencode-goals` above).
 
 Optional: before uninstalling, run `/goals stop` in sessions that have queued goals. Otherwise the running goal carries on under the plain built-in `/goal`, and the waiting goals are simply ignored.
 
@@ -228,7 +263,7 @@ The code is split so the look can change without touching what the plugin does:
 
 To restyle: edit `src/style.ts`, run `npm run preview` to see it, then `npm run check`. `test/view.test.ts` prints the whole window as text (`outline` in `src/view.ts`), so a change of look shows up there as an expected-text diff: update the expected text when the change is on purpose. Any other failing test means behaviour changed. Keep `src/view.ts` and `src/style.ts` free of OpenTUI and Solid imports so they stay testable with plain Node. After a change, restart OpenCode to load the TUI half again.
 
-Tests cover the queue logic in `src/queue.ts`, what the TUI shows in `src/view.ts` and the installer in `scripts/cli.mjs`. Releases are published to npm by the release workflow when a `v*` tag is pushed.
+Tests cover the queue logic in `src/queue.ts`, what the TUI shows in `src/view.ts` and the installer in `scripts/cli.mjs`. How a version is released (tags, GitHub install, npm) is in [RELEASING.md](RELEASING.md).
 
 ## Credits
 

@@ -1,4 +1,5 @@
-// opencode-multi-goal: a numbered goal queue on top of OpenCode's native /goal.
+// opencode-goals: a numbered goal queue on top of OpenCode's native /goal.
+// The ids below keep the old name on purpose: queues are stored under them.
 //
 // The native goal still does all the work (continuing, reviewing, pausing).
 // This plugin only keeps a list of goals waiting their turn and, when the
