@@ -4,7 +4,12 @@ export type QueueItem = {
   id: string
   objective: string
   addedAt: number
+  // Set when the user renames the goal; otherwise the TUI derives a title
+  // from the objective (see autoTitle in src/view.ts).
+  title?: string
 }
+
+export const MAX_TITLE = 200
 
 export type Queue = {
   items: QueueItem[]
@@ -77,6 +82,33 @@ export function nextAction(queue: Queue, status: NativeStatus): { queue: Queue; 
   if (queue.items.length === 0) return { queue, action: { type: "none" } }
   const [item, ...rest] = queue.items
   return { queue: { items: rest }, action: { type: "start", item } }
+}
+
+// Change a queued goal's objective or title. An empty title removes it, so
+// the goal goes back to its automatic title.
+export function edit(queue: Queue, id: string, change: { objective?: string; title?: string }): Queue {
+  const index = queue.items.findIndex((item) => item.id === id)
+  if (index < 0) throw new Error("That goal is no longer queued.")
+  const item = withChange(queue.items[index], change)
+  const items = [...queue.items]
+  items[index] = item
+  return { items }
+}
+
+export function withChange<T extends { objective: string; title?: string }>(item: T, change: { objective?: string; title?: string }): T {
+  const next = { ...item }
+  if (change.objective !== undefined) {
+    const text = change.objective.trim()
+    if (!text) throw new Error("The objective is empty.")
+    if (text.length > MAX_OBJECTIVE) throw new Error(`The objective is longer than ${MAX_OBJECTIVE} characters.`)
+    next.objective = text
+  }
+  if (change.title !== undefined) {
+    const title = change.title.trim().replace(/\s+/g, " ").slice(0, MAX_TITLE)
+    if (title) next.title = title
+    else delete next.title
+  }
+  return next
 }
 
 function makeId(now: number): string {
@@ -192,30 +224,52 @@ export function describe(queue: Queue, running?: { objective?: string; status: N
 // left out instead. That used to fail every call for a session with no goal.
 export type Snapshot = {
   done: DoneItem[]
-  running?: { status: Exclude<NativeStatus, "none">; objective: string; reason?: string }
+  running?: { status: Exclude<NativeStatus, "none">; objective: string; reason?: string; title?: string }
   items: QueueItem[]
+}
+
+// The goal this queue last started (or the user renamed while it ran), so the
+// running goal keeps its title. It applies only while the native goal still
+// has the same objective: a goal the user set with /goal gets no title.
+export type Current = { objective: string; title?: string; id?: string }
+
+export function titleFor(current: Current | undefined, objective: string | null | undefined): string | undefined {
+  return current?.title && objective && current.objective === objective ? current.title : undefined
 }
 
 export function snapshot(
   queue: Queue,
   native: { status: NativeStatus; objective?: string | null; reason?: string | null },
   done: DoneItem[] = [],
+  current?: Current,
 ): Snapshot {
-  const items = queue.items.map((item) => ({ id: item.id, objective: item.objective, addedAt: item.addedAt }))
-  const history = done.map((item) => ({ objective: item.objective, finishedAt: item.finishedAt }))
+  const items = queue.items.map((item) => {
+    const copy: QueueItem = { id: item.id, objective: item.objective, addedAt: item.addedAt }
+    if (item.title) copy.title = item.title
+    return copy
+  })
+  const history = done.map((item) => {
+    const copy: DoneItem = { objective: item.objective, finishedAt: item.finishedAt }
+    if (item.title) copy.title = item.title
+    return copy
+  })
   if (native.status === "none") return { done: history, items }
   const running: NonNullable<Snapshot["running"]> = { status: native.status, objective: native.objective ?? "" }
   if (native.reason) running.reason = native.reason
+  const title = titleFor(current, native.objective)
+  if (title) running.title = title
   return { done: history, running, items }
 }
 
 // Goals this queue finished, oldest first, shown above the running goal in the
 // chain. Only goals the native /goal marked met are kept.
-export type DoneItem = { objective: string; finishedAt: number }
+export type DoneItem = { objective: string; finishedAt: number; title?: string }
 export const MAX_DONE = 20
 
-export function recordDone(done: DoneItem[], objective: string, now = Date.now()): DoneItem[] {
+export function recordDone(done: DoneItem[], objective: string, now = Date.now(), title?: string): DoneItem[] {
   const text = objective.trim()
   if (!text) return done
-  return [...done, { objective: text, finishedAt: now }].slice(-MAX_DONE)
+  const item: DoneItem = { objective: text, finishedAt: now }
+  if (title) item.title = title
+  return [...done, item].slice(-MAX_DONE)
 }

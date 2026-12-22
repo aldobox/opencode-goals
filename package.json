@@ -39,7 +39,8 @@
     "opencode": ">=2.2.1"
   },
   "scripts": {
-    "test": "node --experimental-strip-types --test test/queue.test.ts test/cli.test.mjs",
+    "test": "node --experimental-strip-types --test test/queue.test.ts test/view.test.ts test/cli.test.mjs",
+    "preview": "node --experimental-strip-types scripts/preview.ts",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm test",
     "plugin:install": "node scripts/cli.mjs install",
