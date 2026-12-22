@@ -1,0 +1,80 @@
+{
+  "name": "opencode-multi-goal",
+  "version": "0.1.0",
+  "description": "A numbered goal queue for OpenCode's native /goal: add goals without replacing the running one, delete to move on, pause to hold everything.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Aldo",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aldobox/opencode-goals.git"
+  },
+  "homepage": "https://github.com/aldobox/opencode-goals#readme",
+  "bugs": "https://github.com/aldobox/opencode-goals/issues",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tui": "./src/tui.tsx"
+  },
+  "bin": {
+    "opencode-multi-goal": "scripts/cli.mjs"
+  },
+  "files": [
+    "src",
+    "scripts",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "SECURITY.md"
+  ],
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "goal",
+    "goal-queue",
+    "multi-goal",
+    "tui"
+  ],
+  "engines": {
+    "node": ">=22.6",
+    "opencode": ">=2.2.1"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/queue.test.ts test/cli.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm test",
+    "plugin:install": "node scripts/cli.mjs install",
+    "plugin:uninstall": "node scripts/cli.mjs uninstall"
+  },
+  "dependencies": {
+    "@opencode/plugin": "^2.6.7"
+  },
+  "peerDependencies": {
+    "@opentui/core": ">=0.8.0",
+    "@opentui/solid": ">=0.8.0",
+    "solid-js": ">=1.9.0"
+  },
+  "peerDependenciesMeta": {
+    "@opentui/core": {
+      "optional": true
+    },
+    "@opentui/solid": {
+      "optional": true
+    },
+    "solid-js": {
+      "optional": true
+    }
+  },
+  "overrides": {
+    "glob": "^15.0.9",
+    "minimatch": "^11.0.21",
+    "parse5": "^8.1.1",
+    "tar": "^8.1.12"
+  },
+  "devDependencies": {
+    "@opentui/core": ">=0.8.0",
+    "@opentui/solid": ">=0.8.0",
+    "@types/node": "^26",
+    "solid-js": "^1.9.0",
+    "typescript": "^7.1"
+  }
+}

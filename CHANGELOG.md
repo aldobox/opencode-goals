@@ -1,0 +1,32 @@
+# Changelog
+
+## 0.1.0 (2026-12-22)
+
+Tested end to end in a real session on OpenCode 2.4.6:
+
+- Goal chain window: `/goals`, `ctrl+g`, the palette or `⛓ goals n/m` under the prompt open a window laid out like OpenCode's Goal window, showing finished (✓), running (◎ #1) and queued (○ #2…) goals as a connected chain. It updates live; `a` adds, `enter`/`d` deletes, `p` pauses or resumes all, `s` stops all.
+- Several goals in one prompt: `/goals A /goals B /goals C` queues them in order.
+- `/goals` is now a TUI command. Replies show as a "Goal queue" notice instead of "Failed to run command", and nothing reaches the model. The server-side `/goals` command was removed so it isn't listed twice; the TUI runs it through a new `command` RPC.
+- Fixed: the queue window and sidebar failed (HTTP 500) for a session with no goal, because the RPC reply contained `running: undefined`. Replies are now plain JSON.
+- Fixed: the TUI's RPC calls went to the folder the TUI was started in, not the session's. They now go to the session's own location, as OpenCode's built-in goal window does.
+- Fixed: every per-folder copy of the server half polled every queue. Only the copy in the session's own folder moves it now, and copies rescan storage so a queue added through another copy is still picked up.
+- Finished goals are kept (last 20) for the chain.
+
+Earlier fixes from testing on OpenCode 2.4.4:
+
+- `/goals` replies stopped being added to the session with `ctx.session.synthetic`, which woke the model.
+- `/goals` numbers goals like the queue window: the running goal is #1, queued goals follow from #2. `/goals remove 1` deletes the running goal and starts the next; `/goals move` uses the same numbers and refuses to move the running goal. "Queued as #n" matches the list.
+- No double start: deleting the running goal from the queue window or with `/goals remove 1` could start two queued goals (the clear's own event and the delete both moved the queue). The plugin now re-reads the built-in goal before every start and takes the goal off the queue before sending `/goal`.
+- `/goals add` with nothing running starts the goal straight away, even right after another goal finished (the 30-second guard now applies only when the built-in goal can't be read).
+- `ctrl+g` now opens the queue window: OpenCode binds it to "First message" (also on `home`), so the plugin's keymap layer takes priority.
+- **Goal queue** now appears in the command palette (its keymap layer is global; the palette doesn't list base-mode commands).
+- The built-in goal's RPC shape and status values were checked against OpenCode 2.4.4 and documented in `src/rpc.ts`.
+
+- First version.
+- `/goals` command: add, list, remove, move, clear, stop.
+- Queue moves on when the native goal is met or deleted; holds while it is paused or blocked.
+- TUI "Goal queue" window (`ctrl+g` or command palette) and sidebar list.
+- Queue saved per session in plugin storage; removed when the session is deleted.
+- Installer: `npm run plugin:install` / `plugin:uninstall` (or `npx opencode-multi-goal install|uninstall`) edits the OpenCode config safely, with backup, dry run, project and remote options.
+- README: one-line install from source.
+- Limits: 50 queued goals per session, 4,000 characters per objective.
